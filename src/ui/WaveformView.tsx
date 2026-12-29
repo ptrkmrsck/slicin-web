@@ -93,29 +93,42 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
           const t = telemetryRef.current;
           const fileDur = sample?.durationMs ?? t.fileDurMs;
 
-          // Subtle slice-window wash for each upcoming step
+          // Subtle slice-window wash (calm single cloud span during Freeze; per-step wash otherwise)
           if (fileDur > 0) {
             const offsetMs = (params.cueOffset / 127) * fileDur;
             const cueIncMs = fileDur / Math.max(1, params.sampleScope);
             const previewSpanMs = params.duration * Math.abs(params.speed);
-            const previewSpanW = Math.min(w, (previewSpanMs / fileDur) * w);
             const stepCount = Math.max(1, Math.min(32, Math.round(params.steps)));
 
-            ctx.fillStyle = 'rgba(24, 24, 24, 0.05)';
-            for (let k = 0; k < stepCount; k++) {
-              const sMs = euclideanMod(offsetMs + k * cueIncMs, fileDur);
-              const sx = (sMs / fileDur) * w;
-              if (sx + previewSpanW <= w) {
-                ctx.fillRect(sx, 1, previewSpanW, h - 2);
+            if (params.grainFreeze) {
+              const cloudSpanMs = (stepCount - 1) * cueIncMs + previewSpanMs;
+              const sx = (euclideanMod(offsetMs, fileDur) / fileDur) * w;
+              const sw = Math.max(3, Math.min(w, (cloudSpanMs / fileDur) * w));
+              ctx.fillStyle = 'rgba(24, 24, 24, 0.12)';
+              if (sx + sw <= w) {
+                ctx.fillRect(sx, 1, sw, h - 2);
               } else {
                 ctx.fillRect(sx, 1, w - sx, h - 2);
-                ctx.fillRect(1, 1, sx + previewSpanW - w, h - 2);
+                ctx.fillRect(1, 1, sx + sw - w, h - 2);
+              }
+            } else {
+              const previewSpanW = Math.min(w, (previewSpanMs / fileDur) * w);
+              ctx.fillStyle = 'rgba(24, 24, 24, 0.05)';
+              for (let k = 0; k < stepCount; k++) {
+                const sMs = euclideanMod(offsetMs + k * cueIncMs, fileDur);
+                const sx = (sMs / fileDur) * w;
+                if (sx + previewSpanW <= w) {
+                  ctx.fillRect(sx, 1, previewSpanW, h - 2);
+                } else {
+                  ctx.fillRect(sx, 1, w - sx, h - 2);
+                  ctx.fillRect(1, 1, sx + previewSpanW - w, h - 2);
+                }
               }
             }
           }
 
-          // Active slice window highlight while sounding
-          if (fileDur > 0 && t.activeVoices > 0) {
+          // Active slice window highlight while sounding (skipped in Freeze to avoid 66 Hz jitter)
+          if (fileDur > 0 && t.activeVoices > 0 && !params.grainFreeze) {
             const spanMs = t.lastSliceDurMs * Math.abs(t.lastSliceSpeed);
             const startNorm = euclideanMod(t.lastSliceCueMs, fileDur) / fileDur;
             const spanNorm = Math.min(1, spanMs / fileDur);
@@ -202,9 +215,9 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
           drawSlotLabel(cueAB.slotA, 'A', cueAB.activeSlot === 'A');
           drawSlotLabel(cueAB.slotB, 'B', cueAB.activeSlot === 'B');
 
-          // Precision Playhead: ink top-rail active slice bar + turquoise blue hairline + ink top & bottom triangles
+          // Precision Playhead: ink top-rail active slice bar + blue hairline + ink top & bottom triangles
           if (fileDur > 0) {
-            if (t.activeVoices > 0) {
+            if (t.activeVoices > 0 && !params.grainFreeze) {
               const spanMs = t.lastSliceDurMs * Math.abs(t.lastSliceSpeed);
               const startNorm = euclideanMod(t.lastSliceCueMs, fileDur) / fileDur;
               const sw = Math.max(2, Math.min(1, spanMs / fileDur) * w);
@@ -218,7 +231,9 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
               }
             }
 
-            const playNorm = euclideanMod(t.cueMs, fileDur) / fileDur;
+            // In Freeze, anchor playhead calmly at Cue offset instead of jittering at 66 Hz
+            const anchorMs = params.grainFreeze ? (params.cueOffset / 127) * fileDur : t.cueMs;
+            const playNorm = euclideanMod(anchorMs, fileDur) / fileDur;
             const pxInt = Math.round(playNorm * w);
             const px = pxInt + 0.5;
             const triH = 6.5;

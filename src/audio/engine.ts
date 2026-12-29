@@ -263,4 +263,22 @@ export class SlodanceEngine {
     this.onSampleLoadedCb?.(nextInfo, false, true);
     return { applied: true, gainDb };
   }
+
+  public dispose(): void {
+    if (this.workletNode) {
+      try {
+        this.workletNode.port.onmessage = null;
+        this.workletNode.disconnect();
+      } catch {
+        // ignore
+      }
+      this.workletNode = null;
+    }
+    if (this.ctx) {
+      void this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+    this.initialized = false;
+    this.initPromise = null;
+  }
 }

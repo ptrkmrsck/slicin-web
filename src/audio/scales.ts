@@ -92,9 +92,9 @@ export function dbToGain(db: number): number {
 
 /**
  * Spread (0..100) <-> Sample Scope (500..5) logarithmic/geometric mapping.
- * Left (0) = tightest (scope 500 = 0.2% of file/step)
- * Right (100) = widest (scope 5 = 20% of file/step)
- * Default scope 75 sits smoothly at ~41.2%.
+ * Left (0%)   = Tightest rhythmic slices (scope 500 = 0.2% of file/step)
+ * ~41%        = Default (scope 75)
+ * Right (100%)= Widest (scope 5 = 20% of file/step)
  */
 export function spreadToScope(spread0to100: number): number {
   const u = clamp(spread0to100, 0, 100) / 100;
@@ -104,6 +104,22 @@ export function spreadToScope(spread0to100: number): number {
 export function scopeToSpread(scope: number): number {
   const clamped = clamp(scope, 5, 500);
   const u = Math.log(500 / clamped) / Math.log(100);
+  return clamp(u * 100, 0, 100);
+}
+
+/**
+ * Dedicated Freeze Blur Spread (0..100) <-> Sample Scope (5000..300).
+ * 0%   = Locked frozen shimmer (scope 5000)
+ * 100% = Gentle blurred cloud (~10% of normal Spread, scope 300)
+ */
+export function freezeSpreadToScope(spread0to100: number): number {
+  const u = clamp(spread0to100, 0, 100) / 100;
+  return 5000 * Math.pow(300 / 5000, u);
+}
+
+export function scopeToFreezeSpread(scope: number): number {
+  const clamped = clamp(scope, 300, 5000);
+  const u = Math.log(clamped / 5000) / Math.log(300 / 5000);
   return clamp(u * 100, 0, 100);
 }
 

@@ -133,10 +133,12 @@ export class PlateReverb {
     this.decay = 0.05 + norm * (0.9 - 0.05);
   }
 
-  // yafr2: zmap 0. 127. 20. 12000. -> onepole~ cutoff Hz (127 = brightest, 0 = darkest)
+  // 264.reverb~ / yafr2: scale 0 127 20 12000 1.07 -> ~8562 Hz at 122 (warm, silky plate tail)
   public setDamping(damping0to127: number): void {
-    const norm = Math.max(0, Math.min(1, damping0to127 / 127));
-    const cutoffHz = 20 + norm * (12000 - 20);
+    const m = Math.max(0, Math.min(127, damping0to127));
+    const base = 1.07;
+    const curved = (Math.pow(base, m) - 1) / (Math.pow(base, 127) - 1);
+    const cutoffHz = 20 + curved * (12000 - 20);
     const safeFc = Math.min(cutoffHz, this.sampleRate * 0.45);
     this.lpAlpha = 1 - Math.exp((-2 * Math.PI * safeFc) / this.sampleRate);
   }
@@ -167,26 +169,26 @@ export class PlateReverb {
     this.lfoPhaseB += this.lfoIncB;
     if (this.lfoPhaseB >= 2 * Math.PI) this.lfoPhaseB -= 2 * Math.PI;
 
-    const modA = Math.sin(this.lfoPhaseA) * 0.45 * this.msToSamples;
-    const modB = Math.sin(this.lfoPhaseB) * 0.45 * this.msToSamples;
+    const modA = Math.sin(this.lfoPhaseA) * 0.65 * this.msToSamples;
+    const modB = Math.sin(this.lfoPhaseB) * 0.65 * this.msToSamples;
 
-    // Tank Branch A
+    // Tank Branch A (decay applied once per branch, matching Dattorro / yafr2)
     const inA = d + this.decay * this.tankOutB;
     const ap1A = this.tankAp1A.process(inA, Math.max(2, 22.58 * s + modA), -0.7);
     this.tankDel1A.write(flushDenormal(ap1A));
     const del1A = this.tankDel1A.readFrac(Math.max(2, 149.6 * s + modB * 0.5));
     this.dampLpA += apAlpha * (del1A - this.dampLpA);
-    const ap2A = this.tankAp2A.process(this.dampLpA * this.decay, Math.max(2, 60.48 * s), 0.5);
+    const ap2A = this.tankAp2A.process(this.dampLpA, Math.max(2, 60.48 * s), 0.5);
     this.tankDel2A.write(flushDenormal(ap2A));
     this.tankOutA = flushDenormal(this.tankDel2A.readFrac(Math.max(2, 125.0 * s)));
 
-    // Tank Branch B
+    // Tank Branch B (decay applied once per branch, matching Dattorro / yafr2)
     const inB = d + this.decay * this.tankOutA;
     const ap1B = this.tankAp1B.process(inB, Math.max(2, 30.51 * s + modB), -0.7);
     this.tankDel1B.write(flushDenormal(ap1B));
     const del1B = this.tankDel1B.readFrac(Math.max(2, 141.7 * s + modA * 0.5));
     this.dampLpB += apAlpha * (del1B - this.dampLpB);
-    const ap2B = this.tankAp2B.process(this.dampLpB * this.decay, Math.max(2, 89.24 * s), 0.5);
+    const ap2B = this.tankAp2B.process(this.dampLpB, Math.max(2, 89.24 * s), 0.5);
     this.tankDel2B.write(flushDenormal(ap2B));
     this.tankOutB = flushDenormal(this.tankDel2B.readFrac(Math.max(2, 106.28 * s)));
 

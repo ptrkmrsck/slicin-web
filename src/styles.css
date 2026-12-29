@@ -221,13 +221,8 @@ summary:focus-visible {
 
 .monitor-bar {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.35rem;
-}
-
-.monitor-status {
-  font-size: 0.8rem;
-  color: var(--muted);
+  justify-content: flex-start;
+  margin-bottom: 0.45rem;
 }
 
 /* Waveform Graph */
@@ -335,6 +330,8 @@ summary:focus-visible {
 }
 
 .pad-btn {
+  position: relative;
+  overflow: hidden;
   appearance: none;
   border: 1px solid var(--ink);
   border-radius: 0;
@@ -351,6 +348,56 @@ summary:focus-visible {
   touch-action: none;
   user-select: none;
   transition: background 60ms linear, color 60ms linear;
+}
+
+.pad-btn > *:not(.pad-pulse-overlay):not(.pad-loop-overlay) {
+  position: relative;
+  z-index: 1;
+}
+
+.pad-pulse-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  pointer-events: none;
+  z-index: 0;
+  animation-name: pad-pulse-fade;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+}
+
+.pad-loop-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  pointer-events: none;
+  z-index: 0;
+  animation-name: pad-loop-blink;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.pad-btn.loop-active .pad-led {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+@keyframes pad-pulse-fade {
+  0% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pad-loop-blink {
+  0% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0.14;
+  }
 }
 
 .pad-btn:hover {
@@ -807,4 +854,163 @@ summary:focus-visible {
   .midi-ref-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Top-level Instrument Switcher (Unified Masthead Nav) */
+.masthead-nav {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  font-size: 1.45rem;
+  line-height: 1.13;
+}
+
+.masthead-nav-link {
+  color: #999999;
+  text-decoration: none;
+  transition: color 80ms linear;
+}
+
+.masthead-nav-link:hover {
+  color: var(--ink);
+}
+
+.masthead-nav-link.active {
+  color: var(--ink);
+}
+
+.masthead-nav-sep {
+  color: var(--rule);
+  font-size: 1.1rem;
+}
+
+/* Keyin 32-Key On-Screen Piano */
+.keyin-keyboard {
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 2px;
+  touch-action: none;
+  user-select: none;
+}
+
+.keyin-key {
+  appearance: none;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  padding: 0.3rem 0.1rem;
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  font-size: 0.66rem;
+  line-height: 1.1;
+  transition: background 40ms linear, color 40ms linear;
+}
+
+.keyin-key.white {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.keyin-key.white:hover {
+  background: #eeeeee;
+}
+
+.keyin-key.black {
+  background: #242424;
+  color: #f0f0f0;
+}
+
+.keyin-key.black:hover {
+  background: #3d3d3d;
+}
+
+.keyin-key.selected {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.keyin-key.sounding {
+  background: #0000ee;
+  color: #ffffff;
+  border-color: #0000ee;
+}
+
+.keyin-key-num {
+  font-size: 0.62rem;
+  opacity: 0.7;
+}
+
+.keyin-key-qwerty {
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+
+.keyin-key-note {
+  font-size: 0.58rem;
+  opacity: 0.75;
+}
+
+@media (max-width: 960px) {
+  .keyin-keyboard {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .keyin-keyboard {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+/* About Page */
+.about-panels {
+  border-top: 0;
+  margin-top: 0.75rem;
+}
+
+.about-inline-link {
+  color: #0000ee;
+  text-decoration: underline;
+}
+
+.about-inline-link:visited {
+  color: #0000ee;
+}
+
+.about-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.about-body p {
+  margin: 0;
+}
+
+.about-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.about-footer {
+  margin-top: 1.5rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.about-footer p {
+  margin: 0;
 }

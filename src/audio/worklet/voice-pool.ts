@@ -32,9 +32,12 @@ export class VoicePool {
   private bufSampleRate = 48000;
   private ctxSampleRate: number;
   private triggerSerial = 0;
+  private overlapGain = 1.0;
+  private readonly overlapSmoothCoeff: number;
 
   constructor(ctxSampleRate: number) {
     this.ctxSampleRate = ctxSampleRate;
+    this.overlapSmoothCoeff = 1 - Math.exp(-1 / (0.025 * ctxSampleRate)); // 25 ms headroom smoother
     this.voices = Array.from({ length: MAX_VOICES }, () => ({
       active: false,
       age: 0,
@@ -196,21 +199,25 @@ export class VoicePool {
 
     const bufL = this.bufL;
     const bufR = this.bufR;
+    let activeNow = 0;
 
     for (let i = 0; i < MAX_VOICES; i++) {
       const v = this.voices[i];
       if (!v.active) continue;
+      activeNow++;
 
-      // 3-stage linear trapezoid envelope
+      // 3-stage smooth raised-cosine S-curve trapezoid envelope (zero corner clicks)
       const n = v.envSample;
       let env: number;
       if (n < v.fadeInSamples) {
-        env = v.fadeInSamples > 0 ? n / v.fadeInSamples : 1.0;
+        const t = v.fadeInSamples > 0 ? n / v.fadeInSamples : 1.0;
+        env = 0.5 - 0.5 * Math.cos(Math.PI * t);
       } else if (n < v.sustainEndSamples) {
         env = 1.0;
       } else if (n < v.totalSamples) {
         const rem = v.totalSamples - v.sustainEndSamples;
-        env = rem > 0 ? (v.totalSamples - n) / rem : 0.0;
+        const t = rem > 0 ? (v.totalSamples - n) / rem : 0.0;
+        env = 0.5 - 0.5 * Math.cos(Math.PI * t);
       } else {
         v.active = false;
         continue;
@@ -254,12 +261,17 @@ export class VoicePool {
       }
     }
 
+    // Gentle equal-power overlap headroom so 20-voice Grain Freeze clouds stay clean
+    // (1..2 voices stay at unity; dense clouds scale smoothly as ~sqrt(2 / active))
+    const targetOverlapGain = activeNow > 2 ? Math.sqrt(2 / activeNow) : 1.0;
+    this.overlapGain += (targetOverlapGain - this.overlapGain) * this.overlapSmoothCoeff;
+
     if (perVoicePan) {
-      out[0] = sumL;
-      out[1] = sumR;
+      out[0] = sumL * this.overlapGain;
+      out[1] = sumR * this.overlapGain;
     } else {
-      out[0] = sumL;
-      out[1] = sumL;
+      out[0] = sumL * this.overlapGain;
+      out[1] = sumL * this.overlapGain;
     }
   }
 }

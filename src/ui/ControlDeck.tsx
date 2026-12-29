@@ -148,7 +148,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
               <input
                 type="range"
                 min={0}
-                max={50}
+                max={200}
                 step={0.5}
                 value={params.fadein}
                 onChange={(e) => controller.setFadeIn(Number(e.target.value))}
@@ -161,7 +161,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
               <input
                 type="range"
                 min={0}
-                max={100}
+                max={200}
                 step={0.5}
                 value={params.fadeout}
                 onChange={(e) => controller.setFadeOut(Number(e.target.value))}
@@ -207,7 +207,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
               type="range"
               min={0}
               max={127}
-              step={1}
+              step={0.25}
               value={params.reverbDial}
               onChange={(e) => controller.setReverbDial(Number(e.target.value))}
             />
@@ -255,7 +255,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
                   type="range"
                   min={0}
                   max={127}
-                  step={1}
+                  step={0.25}
                   value={params.delayManualDial}
                   onChange={(e) => controller.setDelayManualDial(Number(e.target.value))}
                 />
@@ -269,7 +269,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
                 type="range"
                 min={0.2}
                 max={1.0}
-                step={0.01}
+                step={0.005}
                 value={params.delayFeedback}
                 onChange={(e) => controller.setDelayFeedback(Number(e.target.value))}
               />
@@ -285,7 +285,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
               type="range"
               min={0}
               max={127}
-              step={1}
+              step={0.25}
               value={params.filterDial}
               onChange={(e) => controller.setFilterDial(Number(e.target.value))}
             />
@@ -302,7 +302,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({ controller, params }) 
               type="range"
               min={-70}
               max={6}
-              step={0.5}
+              step={0.1}
               value={params.masterGainDb}
               onChange={(e) => controller.setMasterGainDb(Number(e.target.value))}
             />

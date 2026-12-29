@@ -135,6 +135,17 @@ export class MidiManager {
     this.learnCallback = null;
   }
 
+  public dispose(): void {
+    this.learnCallback = null;
+    if (this.access) {
+      this.access.onstatechange = null;
+      this.access.inputs.forEach((input) => {
+        input.onmidimessage = null;
+      });
+      this.access = null;
+    }
+  }
+
   private bindInput(input: MIDIInput): void {
     input.onmidimessage = (ev: MIDIMessageEvent) => {
       if (!this.enabledInputIds.has(input.id)) return;

@@ -8,6 +8,7 @@ Things to consider adding later (keeping the UI minimal and paper-and-ink):
 - [ ] **One-Step Buffer `Undo`** — Revert the last `Resample`, `Normalize`, or file drop in case a good loop is overwritten.
 - [ ] **Scale Picker for `Pitch A/B`** — Keep `slodance_diatrans` as default, with optional alternate pitch tables (`Octaves + 5ths`, `Minor`, `Whole tone`, `Chromatic`).
 - [ ] **Scene Snapshots (`A B C D`)** — Save and recall full parameter + Cue/Spread/Steps presets in one click (or keys `1–4`).
+- [ ] **Granular Envelope Control (`slicin` & `keyin`)** — Expose finer attack/release/curve shaping on both instruments (e.g., adjustable Attack/Release times in `keyin` instead of fixed 15 ms, plus selectable envelope shapes like linear, cosine S-curve, exponential/percussive, and Hann/Tukey windows for both `slicin` and `keyin`).
 
 ## Known Differences vs. `slodance.maxpat`
 
@@ -15,5 +16,5 @@ Things to consider adding later (keeping the UI minimal and paper-and-ink):
   - In `slodance.maxpat`, `subDiv` (`obj-131`) and manual delay `Time` (`obj-101` / `obj-87`) are both visible at all times, and moving either updates the delay time immediately. In `slicin-web`, the UI currently swaps a single slider between `Subdiv` (when `Sync` is ON) and `Time` (when `Sync` is OFF).
   - In `slodance.maxpat`, `Delay` (`obj-197`) feeds `!= 1` into `Sync` (`obj-188`): turning `Delay` ON disables `Sync` (locking the current delay time so tempo changes don't pitch-warp it while ringing), and turning `Delay` OFF re-enables `Sync`. In `slicin-web`, turning `Delay` ON disables `Sync`, while turning `Delay` OFF currently leaves `Sync` unchanged.
 - **Default `Steps`:** Set to `5` in `slicin-web` (was `2` in `slodance.maxpat`).
-- **`Spread` vs. `Sample Scope`:** Renamed to `Spread` (`0–100%`) and mapped onto an inverted geometric curve (`scope = 500 · 100^(-u)`) so left = tightest (`500`) and right = widest (`5`), with the `scope = 75` default at `41%`.
+- **`Spread` vs. `Sample Scope`:** Renamed to `Spread` (`0–100%`) on an inverted geometric curve (`scope = 500 · 100^(-u)`, default `75` at `41%`). During Grain Freeze, the slider becomes **Freeze blur** (`5000 → 300`, capping around 10% of normal Spread) while staying in Freeze.
 
