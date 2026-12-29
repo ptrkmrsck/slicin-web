@@ -2,14 +2,14 @@
   "name": "slicin",
   "short_name": "slicin",
   "description": "Polyphonic rhythmic granular & slice-looper Web Audio instrument",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "orientation": "any",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
