@@ -41,6 +41,7 @@ class SlodanceProcessor extends AudioWorkletProcessor {
   private cueOffset = MAGIC_DEFAULTS.cueOffset;
   private speed = MAGIC_DEFAULTS.speed;
   private durationMs = MAGIC_DEFAULTS.duration;
+  private grainFreeze = MAGIC_DEFAULTS.grainFreeze;
   private randomPan = MAGIC_DEFAULTS.randomPan;
   private panMode: PanMode = MAGIC_DEFAULTS.panMode;
 
@@ -51,10 +52,13 @@ class SlodanceProcessor extends AudioWorkletProcessor {
   private mainMetroSamplesRemaining = 0;
   private repeatMetroSamplesRemaining = 0;
 
-  // Post-sum pan2 state (authentic mode)
+  // Post-sum pan2 state (authentic mode, 5 ms smoothed to prevent step clicks)
   private currentPan = 0.5;
   private panGainL = Math.cos(HALF_PI * 0.5);
   private panGainR = Math.sin(HALF_PI * 0.5);
+  private targetPanGainL = Math.cos(HALF_PI * 0.5);
+  private targetPanGainR = Math.sin(HALF_PI * 0.5);
+  private readonly panSmoothCoeff: number;
 
   // Master gain smoothing (10 ms)
   private masterGain = dbToGain(MAGIC_DEFAULTS.masterGainDb);
@@ -97,6 +101,7 @@ class SlodanceProcessor extends AudioWorkletProcessor {
     this.delay.setFeedback(MAGIC_DEFAULTS.delayFeedback);
     this.delay.setSend(MAGIC_DEFAULTS.delaySend);
 
+    this.panSmoothCoeff = 1 - Math.exp(-1 / (0.005 * sampleRate)); // 5 ms pan smoothing
     this.masterGainSmoothCoeff = 1 - Math.exp(-1 / (0.01 * sampleRate));
     this.telemetryIntervalSamples = Math.max(128, Math.round(sampleRate / 30));
     this.maxResampleSamples = Math.round(sampleRate * MAX_RESAMPLE_SECONDS);
@@ -196,6 +201,7 @@ class SlodanceProcessor extends AudioWorkletProcessor {
 
     if (p.speed !== undefined) this.speed = p.speed;
     if (p.duration !== undefined) this.durationMs = Math.max(5, p.duration);
+    if (p.grainFreeze !== undefined) this.grainFreeze = p.grainFreeze;
     if (p.randomPan !== undefined) {
       this.randomPan = p.randomPan;
       if (!this.randomPan) {
@@ -228,8 +234,8 @@ class SlodanceProcessor extends AudioWorkletProcessor {
 
   private setPan(norm0to1: number): void {
     this.currentPan = Math.max(0, Math.min(1, norm0to1));
-    this.panGainL = Math.cos(HALF_PI * this.currentPan);
-    this.panGainR = Math.sin(HALF_PI * this.currentPan);
+    this.targetPanGainL = Math.cos(HALF_PI * this.currentPan);
+    this.targetPanGainR = Math.sin(HALF_PI * this.currentPan);
   }
 
   private pickPanForTrigger(): number {
@@ -264,7 +270,11 @@ class SlodanceProcessor extends AudioWorkletProcessor {
     const pan = this.pickPanForTrigger();
     const cueinc = fileDur / Math.max(1, this.sampleScope);
 
-    if (this.steps <= 1) {
+    if (this.grainFreeze) {
+      // Scatter grain randomly inside the Freeze blur window (breaks 7.4 Hz stepping flutter)
+      const windowMs = Math.max(0, this.steps - 1) * cueinc;
+      this.cueAccumMs = Math.random() * windowMs;
+    } else if (this.steps <= 1) {
       this.stepCounter = 0;
       this.cueAccumMs = 0;
     } else {
@@ -294,8 +304,14 @@ class SlodanceProcessor extends AudioWorkletProcessor {
   }
 
   private triggerVoiceAtCurrentCue(pan: number): void {
+    // Subtle ±5 cent per-grain micro-detune during Freeze eliminates phase comb-filtering
+    const grainSpeed = this.grainFreeze
+      ? this.speed * Math.pow(2, ((Math.random() * 2 - 1) * 5) / 1200)
+      : this.speed;
+    const perVoice = this.panMode === 'perVoice' || this.grainFreeze;
+
     this.voicePool.trigger(
-      this.speed,
+      grainSpeed,
       this.currentCueMs,
       this.durationMs,
       this.fadein,
@@ -303,11 +319,11 @@ class SlodanceProcessor extends AudioWorkletProcessor {
       1.0,
       pan,
       this.reverseMode,
-      this.panMode === 'perVoice'
+      perVoice
     );
     this.lastSliceCueMs = this.currentCueMs;
     this.lastSliceDurMs = this.durationMs;
-    this.lastSliceSpeed = this.speed;
+    this.lastSliceSpeed = grainSpeed;
   }
 
   private startResampling(): void {
@@ -389,15 +405,18 @@ class SlodanceProcessor extends AudioWorkletProcessor {
     const outL = output[0];
     const outR = output.length > 1 ? output[1] : output[0];
     const frames = outL.length;
-    const perVoicePan = this.panMode === 'perVoice';
+    const perVoicePan = this.panMode === 'perVoice' || this.grainFreeze;
 
     for (let i = 0; i < frames; i++) {
-      // Sample-accurate Main Step Metro (metonoff)
+      // Sample-accurate Main Step Metro (metonoff; ±25% timing jitter during Freeze)
       if (this.metonoff) {
         this.mainMetroSamplesRemaining--;
         if (this.mainMetroSamplesRemaining <= 0) {
           this.fireStepTrigger();
-          this.mainMetroSamplesRemaining = this.tempoToSamples();
+          const basePeriod = this.tempoToSamples();
+          this.mainMetroSamplesRemaining = this.grainFreeze
+            ? Math.max(64, Math.round(basePeriod * (0.75 + Math.random() * 0.5)))
+            : basePeriod;
         }
       }
 
@@ -413,13 +432,15 @@ class SlodanceProcessor extends AudioWorkletProcessor {
       // 1. Voice Pool
       this.voicePool.renderSample(this.voiceOut, perVoicePan);
 
-      // 2. Stereo Panner (pan2 in authentic mode, already panned in perVoice mode)
+      // 2. Stereo Panner (pan2 in authentic mode with 5 ms smoothing, already panned in perVoice mode)
       let pL: number;
       let pR: number;
       if (perVoicePan) {
         pL = this.voiceOut[0];
         pR = this.voiceOut[1];
       } else {
+        this.panGainL += (this.targetPanGainL - this.panGainL) * this.panSmoothCoeff;
+        this.panGainR += (this.targetPanGainR - this.panGainR) * this.panSmoothCoeff;
         const mono = this.voiceOut[0];
         pL = mono * this.panGainL;
         pR = mono * this.panGainR;

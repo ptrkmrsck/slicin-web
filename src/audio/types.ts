@@ -130,6 +130,7 @@ export interface WorkletParamsUpdate {
   cueOffset?: number;
   speed?: number;
   duration?: number;
+  grainFreeze?: boolean;
   randomPan?: boolean;
   panMode?: PanMode;
   reverbDry?: number;

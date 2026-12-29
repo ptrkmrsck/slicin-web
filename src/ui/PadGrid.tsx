@@ -44,14 +44,46 @@ export const PadGrid: React.FC<PadGridProps> = ({
   lastPadTimestamp,
   showLabels,
 }) => {
-  const [flashingPad, setFlashingPad] = useState<number | null>(null);
+  // Track per-pad pulse timestamps so multiple non-loop pads can fade independently
+  // over their own slice duration (and rapid re-triggers restart the fade cleanly).
+  const [padPulses, setPadPulses] = useState<Record<number, { ts: number; durMs: number }>>({});
+
+  const getNonLoopDurationMs = (pad: number): number => {
+    switch (pad) {
+      case 1:
+        // Big + verb: 8x the long chunk duration to echo the plate tail
+        return Math.max(1120, Math.round(params.chunkmax * 8));
+      case 2:
+      case 5:
+        // Little step / Little rep
+        return Math.max(100, Math.round(params.chunkmin));
+      case 3:
+      case 6:
+        // Big step / Big rep
+        return Math.max(140, Math.round(params.chunkmax));
+      case 4:
+      case 7:
+      default:
+        // Cue A/B & Pitch A/B
+        return 180;
+    }
+  };
 
   useEffect(() => {
-    if (lastTriggeredPad === null) return;
-    setFlashingPad(lastTriggeredPad);
+    if (lastTriggeredPad === null || lastTriggeredPad === 8 || lastTriggeredPad === 9) return;
+    const durMs = getNonLoopDurationMs(lastTriggeredPad);
+    const ts = lastPadTimestamp;
+    setPadPulses((prev) => ({ ...prev, [lastTriggeredPad]: { ts, durMs } }));
+
     const id = window.setTimeout(() => {
-      setFlashingPad((curr) => (curr === lastTriggeredPad ? null : curr));
-    }, 130);
+      setPadPulses((prev) => {
+        if (prev[lastTriggeredPad]?.ts !== ts) return prev;
+        const next = { ...prev };
+        delete next[lastTriggeredPad];
+        return next;
+      });
+    }, durMs + 30);
+
     return () => window.clearTimeout(id);
   }, [lastTriggeredPad, lastPadTimestamp]);
 
@@ -71,7 +103,6 @@ export const PadGrid: React.FC<PadGridProps> = ({
   };
 
   const isPadLatched = (pad: number): boolean => {
-    if (pad === 1) return params.reverbAccent;
     if (pad === 8) return params.repeatMetro;
     if (pad === 9) return params.metonoff;
     return false;
@@ -84,14 +115,20 @@ export const PadGrid: React.FC<PadGridProps> = ({
     >
       {PAD_META.map((meta) => {
         const latched = isPadLatched(meta.pad);
-        const flashing = flashingPad === meta.pad;
+        const isLoopBlinking =
+          (meta.pad === 8 && params.repeatMetro) ||
+          (meta.pad === 9 && params.metonoff && !params.grainFreeze);
+        const isSolidLatched = meta.pad === 9 && params.metonoff && params.grainFreeze;
+        const pulse = padPulses[meta.pad];
         const badge = getPadStatusBadge(meta.pad);
 
         return (
           <button
             key={meta.pad}
             type="button"
-            className={`pad-btn ${latched ? 'latched' : ''} ${flashing ? 'flashing' : ''}`}
+            className={`pad-btn ${isSolidLatched ? 'latched' : ''} ${
+              isLoopBlinking ? 'loop-active' : ''
+            }`}
             aria-label={`Pad ${meta.pad}: ${meta.title} (${meta.subtitle})`}
             aria-pressed={latched}
             onPointerDown={(e) => {
@@ -99,6 +136,21 @@ export const PadGrid: React.FC<PadGridProps> = ({
               controller.triggerPad(meta.pad);
             }}
           >
+            {isLoopBlinking && (
+              <span
+                className="pad-loop-overlay"
+                style={{ animationDuration: `${Math.max(80, Math.round(params.tempo))}ms` }}
+                aria-hidden="true"
+              />
+            )}
+            {pulse && !latched && (
+              <span
+                key={pulse.ts}
+                className="pad-pulse-overlay"
+                style={{ animationDuration: `${pulse.durMs}ms` }}
+                aria-hidden="true"
+              />
+            )}
             <div className="pad-top">
               <span className="pad-num pad-reveal">{meta.pad}</span>
               <span className="pad-led" />

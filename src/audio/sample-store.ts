@@ -8,6 +8,9 @@ const DB_VERSION = 1;
 const STORE_NAME = 'samples';
 const ACTIVE_KEY = 'active';
 
+// In-memory cache for instant zero-latency sharing when switching between slicin & keyin
+let memorySample: LoadedSampleInfo | null = null;
+
 interface StoredSampleRecord {
   name: string;
   durationMs: number;
@@ -35,6 +38,7 @@ function openDb(): Promise<IDBDatabase | null> {
 }
 
 export async function saveSampleToStore(info: LoadedSampleInfo): Promise<void> {
+  memorySample = info;
   const db = await openDb();
   if (!db) return;
   try {
@@ -60,6 +64,7 @@ export async function saveSampleToStore(info: LoadedSampleInfo): Promise<void> {
 }
 
 export async function loadSampleFromStore(): Promise<LoadedSampleInfo | null> {
+  if (memorySample) return memorySample;
   const db = await openDb();
   if (!db) return null;
   try {
@@ -77,12 +82,14 @@ export async function loadSampleFromStore(): Promise<LoadedSampleInfo | null> {
     }
     const channels = record.channels.map((ab) => new Float32Array(ab));
     if (channels[0].length === 0) return null;
-    return {
+    const loaded: LoadedSampleInfo = {
       name: record.name,
       durationMs: record.durationMs,
       sampleRate: record.sampleRate,
       channels,
     };
+    memorySample = loaded;
+    return loaded;
   } catch {
     return null;
   } finally {

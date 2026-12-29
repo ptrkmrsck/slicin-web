@@ -2,16 +2,15 @@ import React from 'react';
 import type { LoadedSampleInfo } from '../audio/engine';
 import type { CaptureSource } from '../audio/capture';
 import type { PhraseLooperState } from '../audio/phrase-looper';
+import { navigateTo } from '../router';
 
 interface SourceBarProps {
   sample: LoadedSampleInfo | null;
-  audioRunning: boolean;
   isResampling: boolean;
   captureSource: CaptureSource | null;
   looper: PhraseLooperState;
   midiConnectedCount: number;
   statusMessage: string | null;
-  onStartAudio: () => void;
   onLoadFile: (file: File) => void;
   onNormalize: () => void;
   onToggleResample: () => void;
@@ -25,13 +24,11 @@ interface SourceBarProps {
 
 export const SourceBar: React.FC<SourceBarProps> = ({
   sample,
-  audioRunning,
   isResampling,
   captureSource,
   looper,
   midiConnectedCount,
   statusMessage,
-  onStartAudio,
   onLoadFile,
   onNormalize,
   onToggleResample,
@@ -46,25 +43,41 @@ export const SourceBar: React.FC<SourceBarProps> = ({
   return (
     <>
       <header className="masthead">
-        <h1>slicin</h1>
-        <div className="masthead-right">
-          {!audioRunning && (
-            <button type="button" className="btn-primary" onClick={onStartAudio}>
-              Start
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn-link"
-            onClick={onResetParams}
-            title="Reset all parameters to defaults"
+        <nav className="masthead-nav" aria-label="Instruments">
+          <a
+            href="#/"
+            className="masthead-nav-link active"
+            aria-current="page"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('slicin');
+            }}
           >
-            Reset
-          </button>
-          <button type="button" className="btn-link" onClick={onOpenMidi}>
-            MIDI / keys{midiConnectedCount > 0 ? ` (${midiConnectedCount})` : ''}
-          </button>
-        </div>
+            slicin
+          </a>
+          <span className="masthead-nav-sep" aria-hidden="true">/</span>
+          <a
+            href="#/keyin"
+            className="masthead-nav-link"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('keyin');
+            }}
+          >
+            keyin
+          </a>
+          <span className="masthead-nav-sep" aria-hidden="true">/</span>
+          <a
+            href="#/about"
+            className="masthead-nav-link"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('about');
+            }}
+          >
+            about
+          </a>
+        </nav>
       </header>
 
       <details className="source-section" open>
@@ -149,6 +162,19 @@ export const SourceBar: React.FC<SourceBarProps> = ({
               Stop
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn-tool"
+            onClick={onResetParams}
+            title="Reset all parameters to defaults"
+          >
+            Reset
+          </button>
+
+          <button type="button" className="btn-tool" onClick={onOpenMidi}>
+            MIDI / keys{midiConnectedCount > 0 ? ` (${midiConnectedCount})` : ''}
+          </button>
         </div>
 
         <div className="source-meta">

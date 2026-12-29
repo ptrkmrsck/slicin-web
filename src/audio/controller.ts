@@ -16,6 +16,7 @@ import {
   diatonicIndexToDial,
   diatonicIndexToSpeed,
   filterDialToHz,
+  freezeSpreadToScope,
   vsScale,
 } from './scales';
 import { SlodanceEngine, type LoadedSampleInfo } from './engine';
@@ -106,6 +107,8 @@ export class SlodanceController {
 
   // Pad 9 anti-double-trigger (p preventDbl)
   private lastPad9Ms = 0;
+  private preFreezeFadeIn = MAGIC_DEFAULTS.fadein;
+  private preFreezeFadeOut = MAGIC_DEFAULTS.fadeout;
 
   // Resample state
   private isResampling = false;
@@ -583,12 +586,16 @@ export class SlodanceController {
     void this.engine.ensureStarted();
     if (!this.params.grainFreeze) {
       this.params.userSampleScope = this.params.sampleScope;
+      this.preFreezeFadeIn = this.params.fadein;
+      this.preFreezeFadeOut = this.params.fadeout;
     }
     this.params.grainFreeze = true;
     this.params.tempo = 15;
     this.params.steps = 9;
-    this.params.duration = 300;
-    this.params.chunkmax = 300;
+    this.params.duration = 320;
+    this.params.chunkmax = 320;
+    this.params.fadein = 150;
+    this.params.fadeout = 150;
     this.params.delayTimeMs = 300;
     this.params.delayFeedback = 300 / 450;
     this.params.reverbDial = 95;
@@ -600,9 +607,12 @@ export class SlodanceController {
     this.params.repeatMetro = false;
 
     this.syncWorklet({
+      grainFreeze: true,
       tempo: 15,
       steps: 9,
-      duration: 300,
+      duration: 320,
+      fadein: 150,
+      fadeout: 150,
       delayTimeMs: 300,
       delayFeedback: this.params.delayFeedback,
       reverbDry: this.params.reverbDry,
@@ -618,6 +628,14 @@ export class SlodanceController {
     if (!this.params.grainFreeze) return;
     this.params.grainFreeze = false;
     this.params.sampleScope = this.params.userSampleScope;
+    this.params.fadein = this.preFreezeFadeIn;
+    this.params.fadeout = this.preFreezeFadeOut;
+    this.syncWorklet({
+      grainFreeze: false,
+      sampleScope: this.params.sampleScope,
+      fadein: this.params.fadein,
+      fadeout: this.params.fadeout,
+    });
   }
 
   private resetReverbToDefault(): void {
@@ -678,7 +696,14 @@ export class SlodanceController {
     this.params.userSampleScope = clamped;
     this.params.sampleScope = clamped;
     this.params.grainFreeze = false;
-    this.syncWorklet({ sampleScope: clamped });
+    this.syncWorklet({ grainFreeze: false, sampleScope: clamped });
+    this.emit();
+  }
+
+  public setFreezeSpread(spread0to100: number): void {
+    const scope = freezeSpreadToScope(spread0to100);
+    this.params.sampleScope = scope;
+    this.syncWorklet({ sampleScope: scope });
     this.emit();
   }
 
@@ -727,13 +752,13 @@ export class SlodanceController {
   }
 
   public setFadeIn(ms: number): void {
-    this.params.fadein = clamp(ms, 0, 50);
+    this.params.fadein = clamp(ms, 0, 200);
     this.syncWorklet({ fadein: this.params.fadein });
     this.emit();
   }
 
   public setFadeOut(ms: number): void {
-    this.params.fadeout = clamp(ms, 0, 100);
+    this.params.fadeout = clamp(ms, 0, 200);
     this.syncWorklet({ fadeout: this.params.fadeout });
     this.emit();
   }
